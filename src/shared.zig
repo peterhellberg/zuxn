@@ -90,6 +90,7 @@ pub fn loadOrAssembleRom(
     }
 
     const input_file = try cwd.openFile(io, input_source, .{});
+
     var input_file_buffer: [1024]u8 = undefined;
     var input_file_reader = input_file.reader(io, &input_file_buffer);
 

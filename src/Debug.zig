@@ -45,6 +45,7 @@ pub fn loadSymbols(alloc: Allocator, reader: *Io.Reader) !Debug {
         };
 
         const n = try reader.streamDelimiter(&symbol_writer, 0x00);
+
         reader.toss(1);
 
         @memset(temp.symbol[n..], 0x00);
@@ -169,6 +170,7 @@ pub fn onDebugHook(cpu: *uxn.Cpu, data: ?*anyopaque) void {
     if (debug_data) |debug| {
         if (debug.locateSymbol(pc, false)) |stop_location| {
             fallback = false;
+
             std.debug.print("Next PC = {x:0>4} ({s}{c}#{x}): \x1b[38;2;{d};{d};{d}m{s}\x1b[0m\n", .{
                 pc,
                 stop_location.closest.symbol,
