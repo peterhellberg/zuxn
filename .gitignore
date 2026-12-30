@@ -1,3 +1,4 @@
+*.icn
 .theme
 .zig-cache/
 zig-out/
