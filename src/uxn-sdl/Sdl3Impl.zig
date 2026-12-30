@@ -60,7 +60,7 @@ pub fn initScreen(impl: *Sdl3Impl, scale: u8) !void {
         impl.renderer,
         width,
         height,
-        c.SDL_LOGICAL_PRESENTATION_INTEGER_SCALE,
+        c.SDL_LOGICAL_PRESENTATION_LETTERBOX,
     )) {
         return error.CouldNotResize;
     }
@@ -88,7 +88,7 @@ pub fn resizeScreen(impl: *Sdl3Impl, scale: u8) !void {
         impl.renderer,
         width,
         height,
-        c.SDL_LOGICAL_PRESENTATION_INTEGER_SCALE,
+        c.SDL_LOGICAL_PRESENTATION_LETTERBOX,
     )) {
         return error.CouldNotResize;
     }
