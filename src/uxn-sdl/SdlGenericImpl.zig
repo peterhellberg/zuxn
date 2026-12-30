@@ -195,6 +195,9 @@ pub fn drawScreen(
         screen_device.dirty_region = null;
     }
 
+    _ = c.SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0xff);
+    _ = c.SDL_RenderClear(renderer);
+
     if (sdl2) {
         _ = c.SDL_RenderCopy(renderer, texture, null, null);
     } else {
