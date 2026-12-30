@@ -75,13 +75,26 @@ pub const File = struct {
         file.access_filter_arg = context;
     }
 
-    fn getPortSlice(file: *File, cpu: *Cpu, comptime port: comptime_int) []u8 {
+    fn getPortSlice(
+        file: *File,
+        cpu: *Cpu,
+        comptime port: comptime_int,
+    ) []u8 {
         const ptr: usize = file.device.loadPort(u16, cpu, port);
 
-        return if (port == ports.name)
-            std.mem.sliceTo(cpu.mem[ptr..], 0x00)
-        else
-            return cpu.mem[ptr..ptr +| file.device.loadPort(u16, cpu, ports.length)];
+        if (ptr >= cpu.mem.len) {
+            return cpu.mem[0..0];
+        }
+
+        if (port == ports.name) {
+            return std.mem.sliceTo(cpu.mem[ptr..], 0x00);
+        }
+
+        const requested: usize = file.device.loadPort(u16, cpu, ports.length);
+        const available = cpu.mem.len - ptr;
+        const length = @min(requested, available);
+
+        return cpu.mem[ptr .. ptr + length];
     }
 
     pub fn intercept(

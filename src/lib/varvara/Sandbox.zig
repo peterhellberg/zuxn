@@ -19,7 +19,27 @@ pub fn init(io: Io, sandbox_dir: Io.Dir) Sandbox {
     };
 }
 
-pub fn filterFileAccess(dev: *file.File, data: ?*anyopaque, path: []const u8, mode: file.Mode) bool {
+fn isWithinSandbox(candidate: []const u8, root: []const u8) bool {
+    if (mem.eql(u8, candidate, root)) return true;
+
+    if (!mem.startsWith(u8, candidate, root)) return false;
+
+    // A matching prefix isn't sufficient: /sandbox-other
+    // must not be considered inside /sandbox.
+    if (root.len > 0 and root[root.len - 1] == std.fs.path.sep) {
+        return true;
+    }
+
+    return candidate.len > root.len and
+        candidate[root.len] == std.fs.path.sep;
+}
+
+pub fn filterFileAccess(
+    dev: *file.File,
+    data: ?*anyopaque,
+    path: []const u8,
+    mode: file.Mode,
+) bool {
     _ = dev;
 
     var buffer_path: [std.c.PATH_MAX]u8 = undefined;
@@ -27,31 +47,66 @@ pub fn filterFileAccess(dev: *file.File, data: ?*anyopaque, path: []const u8, mo
 
     const ptr: *const Sandbox = @ptrCast(@alignCast(data));
 
-    const file_path = ptr.base.realPathFile(ptr.io, path, &buffer_path) catch |e| {
-        if (std.mem.eql(u8, path, ".theme")) return false;
+    const self_path = ptr.base.realPathFile(
+        ptr.io,
+        ".",
+        &buffer_self,
+    ) catch |e| {
+        logger.warn("Failed to realpath(\".\"): {t}", .{e});
+        return false;
+    };
 
-        if (e == error.FileNotFound) {
-            logger.debug("Failed to realpath(\"{s}\"): {t}", .{ path, e });
-        } else {
-            logger.warn("Failed to realpath(\"{s}\"): {t}", .{ path, e });
+    const self = buffer_self[0..self_path];
+
+    // First try resolving the complete target.
+    const file_path = ptr.base.realPathFile(
+        ptr.io,
+        path,
+        &buffer_path,
+    ) catch |e| {
+        // A missing target can be valid when creating a file.
+        if (e == error.FileNotFound and mode == .write) {
+            const parent = std.fs.path.dirname(path) orelse ".";
+
+            const parent_path = ptr.base.realPathFile(
+                ptr.io,
+                parent,
+                &buffer_path,
+            ) catch |parent_err| {
+                logger.debug(
+                    "Failed to resolve parent of \"{s}\": {t}",
+                    .{ path, parent_err },
+                );
+                return false;
+            };
+
+            const resolved_parent = buffer_path[0..parent_path];
+
+            if (!isWithinSandbox(resolved_parent, self)) {
+                logger.warn(
+                    "Preventing out-of-sandbox write to {s}",
+                    .{path},
+                );
+                return false;
+            }
+
+            return true;
         }
 
         return false;
     };
 
-    const self_path = ptr.base.realPathFile(ptr.io, ".", &buffer_self) catch |e| {
-        logger.warn("Failed to realpath(\".\"): {t}", .{e});
+    const resolved_path = buffer_path[0..file_path];
 
+    if (!isWithinSandbox(resolved_path, self)) {
+        logger.warn(
+            "Preventing out-of-sandbox {s} access to {s}",
+            .{ @tagName(mode), resolved_path },
+        );
         return false;
-    };
-
-    if (!mem.startsWith(u8, buffer_path[0..file_path], buffer_self[0..self_path])) {
-        logger.warn("Preventing out-of-sandbox {s} access to {s}", .{ @tagName(mode), buffer_path[0..file_path] });
-
-        return false;
-    } else {
-        return true;
     }
+
+    return true;
 }
 
 pub fn install(box: *const Sandbox, file_dev: *file.File) error{AccessFilterNotSupported}!void {
