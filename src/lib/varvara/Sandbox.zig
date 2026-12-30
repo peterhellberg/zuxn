@@ -28,7 +28,13 @@ pub fn filterFileAccess(dev: *file.File, data: ?*anyopaque, path: []const u8, mo
     const ptr: *const Sandbox = @ptrCast(@alignCast(data));
 
     const file_path = ptr.base.realPathFile(ptr.io, path, &buffer_path) catch |e| {
-        logger.warn("Failed to realpath(\"{s}\"): {t}", .{ path, e });
+        if (std.mem.eql(u8, path, ".theme")) return false;
+
+        if (e == error.FileNotFound) {
+            logger.debug("Failed to realpath(\"{s}\"): {t}", .{ path, e });
+        } else {
+            logger.warn("Failed to realpath(\"{s}\"): {t}", .{ path, e });
+        }
 
         return false;
     };
